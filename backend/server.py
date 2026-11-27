@@ -321,12 +321,13 @@ def _site_url(request: Request) -> str:
     return origin or "http://localhost:3000"
 
 
-async def send_verification_email(user: dict, site_url: str) -> None:
-    """Best-effort: never raises, so an email problem can't break signup."""
+async def send_verification_email(user: dict, site_url: str) -> bool:
+    """Best-effort: never raises, so an email problem can't break signup. Returns whether it was sent.
+    Callers await it: on serverless hosts a background task can be frozen once the response is sent."""
     try:
         if not email_configured():
             logger.info("Verification email skipped (SMTP not configured) for %s", user["email"])
-            return
+            return False
         link = f"{site_url}/verify-email?token={create_verify_token(user['id'], user['email'])}"
         first = (user.get("name") or "there").split(" ")[0]
         text = f"Hi {first},\n\nConfirm your email to start booking tables on Table:\n{link}\n\nThis link works for 3 days.\n\nTable"
@@ -342,8 +343,10 @@ async def send_verification_email(user: dict, site_url: str) -> None:
             "</div></div>"
         )
         await run_in_threadpool(_send_email_sync, user["email"], "Confirm your email for Table", text, html)
+        return True
     except Exception as e:  # noqa: BLE001
         logger.error("Could not send verification email to %s: %s", user.get("email"), e)
+        return False
 
 
 # ---------------------------------------------------------------------------
@@ -806,7 +809,7 @@ async def register(payload: RegisterIn, request: Request, response: Response):
     }
     await db.users.insert_one(user)
     if not user["email_verified"]:
-        asyncio.create_task(send_verification_email(user, _site_url(request)))
+        await send_verification_email(user, _site_url(request))
     access = create_access_token(user["id"], email)
     refresh = create_refresh_token(user["id"])
     set_auth_cookies(response, access, refresh)
@@ -979,7 +982,8 @@ async def resend_verification(request: Request, user: dict = Depends(get_current
     if last and datetime.fromisoformat(last) > datetime.now(timezone.utc) - timedelta(minutes=1):
         raise HTTPException(status_code=429, detail="We just sent one. Check your inbox and spam, or wait a minute.")
     await db.users.update_one({"id": user["id"]}, {"$set": {"verification_sent_at": _now_iso()}})
-    asyncio.create_task(send_verification_email(user, _site_url(request)))
+    if not await send_verification_email(user, _site_url(request)):
+        raise HTTPException(status_code=502, detail="We couldn't send the email just now. Please try again in a few minutes.")
     return {"ok": True}
 
 
