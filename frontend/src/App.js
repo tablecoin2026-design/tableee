@@ -19,7 +19,6 @@ import Profile from "@/pages/Profile";
 import Bookings from "@/pages/Bookings";
 import Info from "@/pages/Info";
 import Events from "@/pages/Events";
-import VerifyEmail from "@/pages/VerifyEmail";
 
 // Heavy, role-specific pages are split out of the main bundle.
 const Scan = lazy(() => import("@/pages/Scan"));
@@ -39,7 +38,6 @@ function AppRoutes() {
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/login" element={<Login key="member" />} />
-      <Route path="/verify-email" element={<VerifyEmail />} />
       <Route path="/restaurant-login" element={<Login key="restaurant" staff />} />
       {INFO_SLUGS.map((slug) => (
         <Route key={slug} path={`/${slug}`} element={<Info slug={slug} />} />
