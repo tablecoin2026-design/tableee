@@ -60,6 +60,15 @@ function Panel({ icon: Icon, title, children }) {
   );
 }
 
+// Staff booking filters: "Active" (default) is what still needs attention; the rest is history.
+const BOOKING_FILTERS = [
+  { k: "active", l: "Active", match: (b) => b.status === "pending" || b.status === "confirmed" },
+  { k: "done", l: "Completed", match: (b) => b.status === "seated" || b.status === "no_show" },
+  { k: "closed", l: "Expired & cancelled", match: (b) => ["expired", "declined", "cancelled"].includes(b.status) },
+  { k: "all", l: "All", match: () => true },
+];
+const bookingStart = (b) => `${b.date} ${b.time}`;
+
 const STAFF_TABS = ["overview", "profile", "bookings", "correspondence", "redemptions", "loyalty", "events", "qr", "payouts"];
 
 const BOOKING_STATUS_COLOR = {
@@ -2135,6 +2144,14 @@ export default function StaffDashboard() {
 
   const pendingCount = correspondence.filter((c) => c.status === "pending").length;
   const pendingBookings = bookings.filter((b) => b.status === "pending").length;
+  const [bookingFilter, setBookingFilter] = useState("active");
+  const shownBookings = bookings
+    .filter(BOOKING_FILTERS.find((f) => f.k === bookingFilter).match)
+    .sort((a, b) =>
+      bookingFilter === "active"
+        ? bookingStart(a).localeCompare(bookingStart(b)) // soonest table first
+        : bookingStart(b).localeCompare(bookingStart(a)), // history: most recent first
+    );
 
   const updateStatus = async (newStatus) => {
     if (!selectedId) return;
@@ -2512,9 +2529,34 @@ export default function StaffDashboard() {
             </div>
           ) : (
             <div className="space-y-4">
-              {bookings.map((b) => (
-                <BookingRow key={b.id} booking={b} onAct={() => loadData(selectedId)} />
-              ))}
+              <div className="flex flex-wrap gap-2" data-testid="bookings-filter">
+                {BOOKING_FILTERS.map((f) => {
+                  const count = bookings.filter(f.match).length;
+                  const on = bookingFilter === f.k;
+                  return (
+                    <button
+                      key={f.k}
+                      type="button"
+                      onClick={() => setBookingFilter(f.k)}
+                      data-testid={`bookings-filter-${f.k}`}
+                      className={`rounded-full border px-4 py-2 text-xs font-semibold uppercase tracking-[0.15em] transition-colors ${
+                        on
+                          ? "border-[color:var(--st-gold)] bg-[rgb(var(--st-gold-rgb)/0.15)] text-[color:var(--st-gold)]"
+                          : "border-[color:var(--st-border)] text-[color:var(--st-soft)] hover:text-[color:var(--st-text)]"
+                      }`}
+                    >
+                      {f.l} · {count}
+                    </button>
+                  );
+                })}
+              </div>
+              {shownBookings.length === 0 ? (
+                <p className="py-10 text-center text-[color:var(--st-soft)]" data-testid="bookings-filter-empty">
+                  Nothing here.
+                </p>
+              ) : (
+                shownBookings.map((b) => <BookingRow key={b.id} booking={b} onAct={() => loadData(selectedId)} />)
+              )}
             </div>
           )}
         </div>

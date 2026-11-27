@@ -50,11 +50,11 @@ const panel = "w-full text-[#F2EDE7] px-5 sm:px-10 lg:px-16 py-8 sm:py-10";
 const inner = "mx-auto max-w-[1280px]";
 
 const selectCls =
-  "rounded-full border border-white/10 bg-[#141312]/90 backdrop-blur-sm pl-11 pr-10 py-3.5 text-[14px] font-medium text-[#D8CBB9] outline-none focus:border-[#CE6A4A]/60 hover:text-white appearance-none cursor-pointer";
+  "rounded-full border border-white/10 bg-[#141312]/90 backdrop-blur-sm pl-10 pr-9 py-2.5 sm:pl-11 sm:pr-10 sm:py-3.5 text-[13px] sm:text-[14px] font-medium text-[#D8CBB9] outline-none focus:border-[#CE6A4A]/60 hover:text-white appearance-none cursor-pointer";
 
 function SelectPill({ className, icon: Icon, children, ...props }) {
   return (
-    <div className={cn("relative", className)}>
+    <div className={cn("relative shrink-0", className)}>
       {Icon && <Icon strokeWidth={1.6} className="pointer-events-none absolute left-4 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-[#CE6A4A]" />}
       <select {...props} className={selectCls}>{children}</select>
       <ChevronDown strokeWidth={2} className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[#B8AA98]" />
@@ -64,8 +64,8 @@ function SelectPill({ className, icon: Icon, children, ...props }) {
 
 function SearchBar({ query, setQuery, cuisine, setCuisine, cuisines, hood, setHood, hoods, price, setPrice, sort, setSort, filter, setFilter, activeCount, onClear }) {
   return (
-    <div className="relative z-10 mt-8 space-y-4" data-testid="discover-search">
-      <div className={cn(pillBase, "flex items-center gap-4 px-6 py-1.5 max-w-[930px] border-white/15")}>
+    <div className="relative z-10 mt-5 sm:mt-8 space-y-3 sm:space-y-4" data-testid="discover-search">
+      <div className={cn(pillBase, "flex items-center gap-3 sm:gap-4 px-5 sm:px-6 py-0.5 sm:py-1.5 max-w-[930px] border-white/15")}>
         <Search strokeWidth={1.6} className="h-5 w-5 shrink-0 text-[#CE6A4A]" />
         <input
           type="search"
@@ -74,7 +74,7 @@ function SearchBar({ query, setQuery, cuisine, setCuisine, cuisines, hood, setHo
           placeholder="Search restaurants, cuisines, or neighborhoods..."
           aria-label="Search restaurants"
           data-testid="discover-search-input"
-          className="min-w-0 flex-1 bg-transparent py-4 text-[16px] text-white outline-none placeholder:text-[#8E8271]"
+          className="min-w-0 flex-1 bg-transparent py-3 sm:py-4 text-[16px] text-white outline-none placeholder:text-[#8E8271]"
         />
         {query && (
           <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="text-[#8F8781] hover:text-white">
@@ -82,7 +82,7 @@ function SearchBar({ query, setQuery, cuisine, setCuisine, cuisines, hood, setHo
           </button>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="no-scrollbar -mx-5 flex items-center gap-2 overflow-x-auto px-5 pb-1 sm:mx-0 sm:flex-wrap sm:gap-3 sm:overflow-visible sm:px-0 sm:pb-0">
         <SelectPill icon={UtensilsCrossed} value={cuisine} onChange={(e) => setCuisine(e.target.value)} aria-label="Cuisine" data-testid="filter-cuisine">
           <option value="">All cuisines</option>
           {cuisines.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -99,7 +99,7 @@ function SearchBar({ query, setQuery, cuisine, setCuisine, cuisines, hood, setHo
           <option value={4}>₹₹₹₹ · Fine dining</option>
         </SelectPill>
         <span className="hidden lg:block h-8 w-px bg-white/10 mx-2" />
-        <div className="flex flex-wrap gap-2" role="tablist" data-testid="discover-filters">
+        <div className="contents sm:flex sm:flex-wrap sm:gap-2" role="tablist" data-testid="discover-filters">
           {FILTERS.map((f) => (
             <button
               key={f.key}
@@ -108,7 +108,7 @@ function SearchBar({ query, setQuery, cuisine, setCuisine, cuisines, hood, setHo
               data-testid={`filter-${f.key}`}
               onClick={() => setFilter(f.key)}
               className={cn(
-                "flex items-center gap-1.5 rounded-full border px-5 py-3.5 text-[14px] font-semibold transition-colors",
+                "flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2.5 sm:px-5 sm:py-3.5 text-[13px] sm:text-[14px] font-semibold whitespace-nowrap transition-colors",
                 filter === f.key
                   ? "border-[#F5F5F3] bg-[#F5F5F3] text-[#171513]"
                   : "border-white/10 bg-[#141312]/90 text-[#D8CBB9] hover:text-white",
@@ -123,7 +123,7 @@ function SearchBar({ query, setQuery, cuisine, setCuisine, cuisines, hood, setHo
           {SORTS.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}
         </SelectPill>
         {activeCount > 0 && (
-          <button type="button" onClick={onClear} data-testid="clear-filters" className="px-2 py-2 text-[13px] font-bold text-[#EE9B79] hover:text-white">
+          <button type="button" onClick={onClear} data-testid="clear-filters" className="shrink-0 whitespace-nowrap px-2 py-2 text-[13px] font-bold text-[#EE9B79] hover:text-white">
             Clear all
           </button>
         )}
@@ -138,14 +138,14 @@ function Hero({ venues }) {
   const venue = venues[idx % venues.length];
   const { label, dot } = fillingFastStatus(venue);
   const go = (d) => setIdx((i) => (i + d + venues.length) % venues.length);
-  const arrow = "absolute top-1/2 z-10 grid h-12 w-12 -translate-y-1/2 place-items-center rounded-full border border-white/30 bg-black/35 text-white backdrop-blur-sm hover:bg-black/55 transition-colors";
+  const arrow = "absolute bottom-3 z-10 grid h-9 w-9 place-items-center sm:bottom-auto sm:top-1/2 sm:h-12 sm:w-12 sm:-translate-y-1/2 rounded-full border border-white/30 bg-black/35 text-white backdrop-blur-sm hover:bg-black/55 transition-colors";
 
   return (
     <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#1B1917]" data-testid={`featured-${venue.id}`}>
-      <div className="relative min-h-[420px] sm:min-h-[478px]">
+      <div className="relative min-h-[280px] sm:min-h-[478px]">
         <img key={venue.id} src={assetUrl(venue.image_url)} alt={venue.name} className="absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/35 to-transparent" />
-        <span className="absolute left-6 top-6 inline-flex items-center gap-2 rounded-full bg-black/60 backdrop-blur-sm px-4 py-2 text-sm font-semibold">
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent sm:bg-gradient-to-r sm:from-black/80 sm:via-black/35" />
+        <span className="absolute left-5 top-5 sm:left-6 sm:top-6 inline-flex items-center gap-2 rounded-full bg-black/60 backdrop-blur-sm px-4 py-2 text-sm font-semibold">
           <span className={cn("h-2 w-2 rounded-full", dot)} />
           {venue.status === "Quiet" ? `Quiet · ${label.toLowerCase()}` : label}
         </span>
@@ -159,23 +159,23 @@ function Hero({ venues }) {
             </button>
           </>
         )}
-        <div className="absolute inset-y-0 left-[88px] flex max-w-[46%] flex-col justify-center">
-          <div className="text-[12px] font-bold tracking-[0.2em] uppercase text-[#CE6A4A]">Today&apos;s spotlight</div>
-          <h2 className="mt-3 text-5xl font-extrabold tracking-tight leading-none">{venue.name}</h2>
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 text-[18px] text-white/90">
+        <div className="absolute inset-x-5 bottom-12 top-14 flex flex-col justify-end sm:inset-x-auto sm:inset-y-0 sm:left-[88px] sm:max-w-[46%] sm:justify-center">
+          <div className="hidden sm:block text-[12px] font-bold tracking-[0.2em] uppercase text-[#CE6A4A]">Today&apos;s spotlight</div>
+          <h2 className="mt-0 sm:mt-3 text-3xl sm:text-5xl font-extrabold tracking-tight leading-none">{venue.name}</h2>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 text-[15px] sm:text-[18px] text-white/90">
             <span>{[venue.cuisine, venue.neighborhood].filter(Boolean).join(" · ")}</span>
             <RatingBadge avg={venue.rating_avg} count={venue.rating_count} className="text-[16px]" />
           </div>
-          {venue.tagline && <p className="mt-5 max-w-[320px] text-[15px] leading-relaxed text-white/80">{venue.tagline}</p>}
+          {venue.tagline && <p className="hidden sm:block mt-3 sm:mt-5 max-w-[320px] text-[14px] sm:text-[15px] leading-relaxed text-white/80">{venue.tagline}</p>}
           <Link
             to={`/venues/${venue.id}`}
-            className="mt-7 inline-flex w-fit items-center gap-3 rounded-full bg-[#F2EDE7] px-7 py-3.5 text-[15px] font-bold text-[#0B0A0A] hover:bg-[#F6E3DA] transition-colors"
+            className="mt-3 sm:mt-7 inline-flex w-fit items-center gap-2 sm:gap-3 rounded-full bg-[#F2EDE7] px-5 py-2.5 sm:px-7 sm:py-3.5 text-[15px] font-bold text-[#0B0A0A] hover:bg-[#F6E3DA] transition-colors"
           >
             View details <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
         {venues.length > 1 && (
-          <div className="absolute inset-x-0 bottom-5 flex justify-center gap-2">
+          <div className="absolute inset-x-0 bottom-6 flex justify-center gap-2">
             {venues.map((v, i) => (
               <button
                 key={v.id}
@@ -258,16 +258,18 @@ function TierCard({ wallet }) {
 function JoinCard() {
   return (
     <div
-      className="rounded-3xl p-6 text-white bg-gradient-to-br from-[#C9694B] to-[#8A4030]"
+      className="flex items-center justify-between gap-4 rounded-2xl bg-gradient-to-br from-[#C9694B] to-[#8A4030] p-4 text-white sm:block sm:rounded-3xl sm:p-6"
       data-testid="join-card"
     >
-      <div className="text-[11px] font-bold tracking-[0.16em] uppercase text-white/80">Table members</div>
-      <div className="mt-1 text-3xl font-extrabold tracking-tight leading-tight">Earn at the tables you love. Redeem right there.</div>
-      <p className="mt-2 text-sm font-semibold text-white/85">Free to join. Points start from your first check-in.</p>
+      <div className="min-w-0">
+        <div className="hidden sm:block text-[11px] font-bold tracking-[0.16em] uppercase text-white/80">Table members</div>
+        <div className="text-[17px] font-extrabold leading-snug tracking-tight sm:mt-1 sm:text-3xl sm:leading-tight">Earn at the tables you love. Redeem right there.</div>
+        <p className="mt-2 hidden text-sm font-semibold text-white/85 sm:block">Free to join. Points start from your first check-in.</p>
+      </div>
       <Link
         to="/login"
         state={{ mode: "create" }}
-        className="mt-4 inline-block rounded-full bg-[#0B0A0A] px-6 py-3 text-sm font-extrabold text-white hover:bg-black transition-colors"
+        className="shrink-0 rounded-full bg-[#0B0A0A] px-5 py-2.5 text-sm font-extrabold text-white transition-colors hover:bg-black sm:mt-4 sm:inline-block sm:px-6 sm:py-3"
       >
         Join free
       </Link>
@@ -439,19 +441,19 @@ export default function Discover() {
         <div className={inner}>
           <SiteHeader points={points} />
 
-          <div className="relative z-10 mt-10">
+          <div className="relative z-10 mt-6 sm:mt-10">
             <div className="flex items-center gap-2 text-sm text-[#D8CBB9]">
               <span className="h-2 w-2 rounded-full bg-[#7DBE8A]" />
               {venues.filter((v) => !isClosed(v)).length} of {venues.length} partners open now
             </div>
-            <h1 className="mt-4 text-5xl sm:text-[58px] font-extrabold tracking-[-0.03em] leading-tight">
+            <h1 className="mt-3 sm:mt-4 text-[34px] sm:text-[58px] font-extrabold tracking-[-0.03em] leading-tight">
               {user ? (
                 <>{greeting}, <span className="text-[#E8B98A]">{firstName}.</span></>
               ) : (
                 "Find your next table."
               )}
             </h1>
-            <p className="mt-2 text-xl text-[#CDBFAE]">Discover exceptional dining experiences near you.</p>
+            <p className="mt-1.5 sm:mt-2 text-base sm:text-xl text-[#CDBFAE]">Discover exceptional dining experiences near you.</p>
           </div>
 
           <SearchBar

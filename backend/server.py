@@ -61,6 +61,8 @@ SMTP_USER = os.environ.get("SMTP_USER", "")
 SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
 SMTP_STARTTLS = os.environ.get("SMTP_STARTTLS", "true").lower() != "false"
 EMAIL_FROM = os.environ.get("EMAIL_FROM", "") or SMTP_USER
+# Public address of the website, used for the link in verification emails (e.g. https://table.example.com).
+SITE_URL = os.environ.get("SITE_URL", "").rstrip("/")
 
 HOURS_RANGE_RE = re.compile(r"(\d{1,2}):(\d{2})\s*[-–—]\s*(\d{1,2}):(\d{2})")
 BOOKING_TZ = ZoneInfo("Asia/Kolkata")  # restaurants are in India; slot times are local
@@ -302,6 +304,48 @@ async def send_booking_email(b: dict, kind: str) -> None:
         logger.error("Could not send %s email for booking %s: %s", kind, b.get("code"), e)
 
 
+def email_configured() -> bool:
+    return bool(SMTP_HOST and EMAIL_FROM)
+
+
+def create_verify_token(user_id: str, email: str) -> str:
+    payload = {"sub": user_id, "email": email, "type": "verify", "exp": datetime.now(timezone.utc) + timedelta(days=3)}
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+
+def _site_url(request: Request) -> str:
+    """Where the verify link should point: SITE_URL if set, else the site the member is on right now."""
+    if SITE_URL:
+        return SITE_URL
+    origin = (request.headers.get("origin") or "").rstrip("/")
+    return origin or "http://localhost:3000"
+
+
+async def send_verification_email(user: dict, site_url: str) -> None:
+    """Best-effort: never raises, so an email problem can't break signup."""
+    try:
+        if not email_configured():
+            logger.info("Verification email skipped (SMTP not configured) for %s", user["email"])
+            return
+        link = f"{site_url}/verify-email?token={create_verify_token(user['id'], user['email'])}"
+        first = (user.get("name") or "there").split(" ")[0]
+        text = f"Hi {first},\n\nConfirm your email to start booking tables on Table:\n{link}\n\nThis link works for 3 days.\n\nTable"
+        html = (
+            '<div style="background:#110C09;padding:32px;font-family:Helvetica,Arial,sans-serif;color:#F4F1EC">'
+            '<div style="max-width:480px;margin:auto;background:#17110C;border:1px solid #2a2118;border-radius:16px;padding:28px">'
+            '<div style="letter-spacing:.3em;font-size:12px;color:#E8C9A0">TABLE</div>'
+            '<h2 style="font-family:Georgia,serif;font-weight:600;margin:12px 0">Confirm your email</h2>'
+            f'<p style="color:#B8AA98;margin:0 0 20px">Hi {first}, tap the button to verify your email and start booking tables.</p>'
+            f'<a href="{link}" style="display:inline-block;background:#E8C9A0;color:#110C09;text-decoration:none;'
+            'padding:12px 24px;border-radius:999px;font-weight:600">Verify my email</a>'
+            '<p style="color:#7d7163;font-size:12px;margin:20px 0 0">This link works for 3 days. If you did not sign up, ignore this email.</p>'
+            "</div></div>"
+        )
+        await run_in_threadpool(_send_email_sync, user["email"], "Confirm your email for Table", text, html)
+    except Exception as e:  # noqa: BLE001
+        logger.error("Could not send verification email to %s: %s", user.get("email"), e)
+
+
 # ---------------------------------------------------------------------------
 # Auth helpers
 # ---------------------------------------------------------------------------
@@ -335,13 +379,20 @@ def create_refresh_token(user_id: str) -> str:
     return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
 
 
+# Local development over plain http://localhost: browsers (Safari especially) drop Secure cookies there,
+# so sign-in silently doesn't stick. Set DEV_COOKIES=true in backend/.env for local runs only.
+DEV_COOKIES = os.environ.get("DEV_COOKIES", "").lower() == "true"
+_COOKIE_SECURE = not DEV_COOKIES
+_COOKIE_SAMESITE = "lax" if DEV_COOKIES else "none"
+
+
 def set_auth_cookies(response: Response, access: str, refresh: str) -> None:
     response.set_cookie(
         key="access_token",
         value=access,
         httponly=True,
-        secure=True,
-        samesite="none",
+        secure=_COOKIE_SECURE,
+        samesite=_COOKIE_SAMESITE,
         max_age=60 * 60 * 12,
         path="/",
     )
@@ -349,8 +400,8 @@ def set_auth_cookies(response: Response, access: str, refresh: str) -> None:
         key="refresh_token",
         value=refresh,
         httponly=True,
-        secure=True,
-        samesite="none",
+        secure=_COOKIE_SECURE,
+        samesite=_COOKIE_SAMESITE,
         max_age=60 * 60 * 24 * 30,
         path="/",
     )
@@ -636,6 +687,8 @@ def public_user(u: dict) -> dict:
         "tier": u.get("tier", "Guest"),
         "member_since": u.get("member_since"),
         "staff_venue_id": u.get("staff_venue_id"),
+        # accounts created before verification existed have no flag and count as verified
+        "email_verified": u.get("email_verified", True),
     }
 
 
@@ -731,7 +784,7 @@ async def recompute_signature_offerings(venue_id: str) -> None:
 # Auth endpoints
 # ---------------------------------------------------------------------------
 @api.post("/auth/register")
-async def register(payload: RegisterIn, response: Response):
+async def register(payload: RegisterIn, request: Request, response: Response):
     email = payload.email.lower().strip()
     existing = await db.users.find_one({"email": email})
     if existing:
@@ -748,8 +801,12 @@ async def register(payload: RegisterIn, response: Response):
         "tier": "Guest",
         "member_since": now,
         "created_at": now,
+        # Without SMTP nobody could ever verify, so don't lock new members out of booking.
+        "email_verified": not email_configured(),
     }
     await db.users.insert_one(user)
+    if not user["email_verified"]:
+        asyncio.create_task(send_verification_email(user, _site_url(request)))
     access = create_access_token(user["id"], email)
     refresh = create_refresh_token(user["id"])
     set_auth_cookies(response, access, refresh)
@@ -889,6 +946,41 @@ async def logout(response: Response):
 @api.get("/auth/me")
 async def me(user: dict = Depends(get_current_user)):
     return public_user(user)
+
+
+class VerifyEmailIn(BaseModel):
+    token: str
+
+
+@api.post("/auth/verify-email")
+async def verify_email(payload: VerifyEmailIn):
+    """Opened from the link in the email; works without being signed in (e.g. on a phone)."""
+    try:
+        data = jwt.decode(payload.token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=400, detail="This link has expired. Sign in and ask for a new one.")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=400, detail="This verification link isn't valid.")
+    if data.get("type") != "verify":
+        raise HTTPException(status_code=400, detail="This verification link isn't valid.")
+    res = await db.users.update_one({"id": data["sub"], "email": data["email"]}, {"$set": {"email_verified": True}})
+    if res.matched_count == 0:
+        raise HTTPException(status_code=400, detail="This verification link isn't valid.")
+    return {"ok": True}
+
+
+@api.post("/auth/resend-verification")
+async def resend_verification(request: Request, user: dict = Depends(get_current_user)):
+    if user.get("email_verified", True):
+        return {"ok": True, "already_verified": True}
+    if not email_configured():
+        raise HTTPException(status_code=503, detail="Email isn't set up yet. Please contact support.")
+    last = user.get("verification_sent_at")
+    if last and datetime.fromisoformat(last) > datetime.now(timezone.utc) - timedelta(minutes=1):
+        raise HTTPException(status_code=429, detail="We just sent one. Check your inbox and spam, or wait a minute.")
+    await db.users.update_one({"id": user["id"]}, {"$set": {"verification_sent_at": _now_iso()}})
+    asyncio.create_task(send_verification_email(user, _site_url(request)))
+    return {"ok": True}
 
 
 # ---------------------------------------------------------------------------
@@ -2108,6 +2200,8 @@ async def create_booking(payload: BookingIn, user: dict = Depends(get_current_us
         )
         raise HTTPException(status_code=409, detail=detail)
     if user.get("role") == "member":
+        if not user.get("email_verified", True):
+            raise HTTPException(status_code=403, detail="Please verify your email before booking. Check your inbox for the link.")
         await _enforce_booking_limits(user["id"], payload.date, payload.time)
 
     deposit_amount = venue.get("booking_deposit_amount", 0)
@@ -2169,8 +2263,8 @@ async def _settle_payment(order_id: str, payment_id: str):
     cancelled = b["status"] == "cancelled"
     updates = {"payment_status": "paid", "razorpay_payment_id": payment_id}
     if not cancelled:
-        v = await db.venues.find_one({"id": b["venue_id"]}, {"_id": 0, "auto_confirm": 1})
-        updates["status"] = "confirmed" if (v or {}).get("auto_confirm") else "pending"
+        # A paid deposit is a committed booking: confirm it without waiting for staff.
+        updates["status"] = "confirmed"
     res = await db.bookings.update_one({"id": b["id"], "payment_status": "created"}, {"$set": updates})
     if res.modified_count == 0:
         return await db.bookings.find_one({"id": b["id"]}, {"_id": 0}), False

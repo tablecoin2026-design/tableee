@@ -4,3 +4,7 @@
   background: var(--ritual-bg);
   color: var(--ritual-text);
 }
+
+/* Hide the scrollbar on swipeable rows (e.g. the Discover filters on phones). */
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

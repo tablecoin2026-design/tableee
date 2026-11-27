@@ -25,6 +25,9 @@ function PasswordInput({ value, onChange, testId, autoComplete, minLength }) {
         data-testid={testId}
         className={fieldInput}
         autoComplete={autoComplete}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
       />
       <button
         type="button"
@@ -232,6 +235,9 @@ export default function Login({ staff = false }) {
                         data-testid="login-email-input"
                         className={fieldInput}
                         autoComplete="email"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                       />
                     </div>
                   </div>

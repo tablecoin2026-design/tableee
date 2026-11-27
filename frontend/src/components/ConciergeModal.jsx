@@ -3,14 +3,8 @@ import { toast } from "sonner";
 import { X } from "lucide-react";
 import { api } from "@/lib/api";
 
-const TYPES = [
-  { code: "preview_menu", label: "Preview the menu" },
-  { code: "request", label: "A quiet request" },
-];
-
-export function ConciergeModal({ venue, onClose, onSent, mode = "note", initialType = "preview_menu", initialMessage = "" }) {
+export function ConciergeModal({ venue, onClose, onSent, mode = "note", initialMessage = "" }) {
   const group = mode === "group";
-  const [type, setType] = useState(group ? "request" : initialType);
   const [message, setMessage] = useState(group ? "" : initialMessage);
   const [party, setParty] = useState("");
   const [date, setDate] = useState("");
@@ -21,7 +15,7 @@ export function ConciergeModal({ venue, onClose, onSent, mode = "note", initialT
     setBusy(true);
     try {
       await api.post(`/venues/${venue.id}/concierge`, {
-        request_type: type,
+        request_type: "request",
         message: group
           ? `Private dining / group enquiry. Party of ${party}${date ? ` on ${date}` : ""}.${message.trim() ? `\n${message.trim()}` : ""}`
           : message.trim(),
@@ -93,29 +87,6 @@ export function ConciergeModal({ venue, onClose, onSent, mode = "note", initialT
             </div>
           )}
 
-          {!group && (
-          <div>
-            <label className="overline block mb-3">What may we do</label>
-            <div className="grid grid-cols-2 gap-2">
-              {TYPES.map((t) => (
-                <button
-                  key={t.code}
-                  type="button"
-                  onClick={() => setType(t.code)}
-                  data-testid={`concierge-type-${t.code}`}
-                  className={`px-3 py-3 border text-xs tracking-wider uppercase transition-colors duration-300 ${
-                    type === t.code
-                      ? "border-[#CE6A4A] text-[#CE6A4A]"
-                      : "border-[#262321] text-[#8F8781] hover:text-[#F2EDE7]"
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
-          )}
-
           <div>
             <label className="overline block mb-2">{group ? "Occasion or requests (optional)" : "Your note"}</label>
             <textarea
@@ -126,9 +97,7 @@ export function ConciergeModal({ venue, onClose, onSent, mode = "note", initialT
               placeholder={
                 group
                   ? "Birthday, corporate dinner, dietary needs..."
-                  : type === "preview_menu"
-                  ? "Would you send tonight's tasting menu ahead?"
-                  : "Anything the room should know."
+                  : "A question for the room, or anything they should know."
               }
               data-testid="concierge-message-input"
               className="w-full bg-transparent border border-[#262321] p-3 text-[#F2EDE7] font-light focus:border-[#CE6A4A] outline-none transition-colors duration-300 resize-none placeholder:text-[#6B6560]"
