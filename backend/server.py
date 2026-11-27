@@ -237,9 +237,16 @@ def _send_email_sync(to: str, subject: str, text: str, html: str) -> None:
     msg["To"] = to
     msg.set_content(text)
     msg.add_alternative(html, subtype="html")
-    with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=15) as smtp:
-        if SMTP_STARTTLS:
+    # Port 465 is "implicit TLS" (encrypted from the first byte); everything else starts plain and upgrades.
+    if SMTP_PORT == 465:
+        client = smtplib.SMTP_SSL(SMTP_HOST, SMTP_PORT, timeout=20, context=ssl.create_default_context())
+    else:
+        client = smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=20)
+    with client as smtp:
+        if SMTP_PORT != 465 and SMTP_STARTTLS:
+            smtp.ehlo()
             smtp.starttls(context=ssl.create_default_context())
+            smtp.ehlo()
         if SMTP_USER:
             smtp.login(SMTP_USER, SMTP_PASSWORD)
         smtp.send_message(msg)
