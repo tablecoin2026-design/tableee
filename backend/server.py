@@ -988,9 +988,9 @@ async def resend_verification(request: Request, user: dict = Depends(get_current
     last = user.get("verification_sent_at")
     if last and datetime.fromisoformat(last) > datetime.now(timezone.utc) - timedelta(minutes=1):
         raise HTTPException(status_code=429, detail="We just sent one. Check your inbox and spam, or wait a minute.")
-    await db.users.update_one({"id": user["id"]}, {"$set": {"verification_sent_at": _now_iso()}})
     if not await send_verification_email(user, _site_url(request)):
         raise HTTPException(status_code=502, detail="We couldn't send the email just now. Please try again in a few minutes.")
+    await db.users.update_one({"id": user["id"]}, {"$set": {"verification_sent_at": _now_iso()}})  # only a real send starts the cooldown
     return {"ok": True}
 
 
