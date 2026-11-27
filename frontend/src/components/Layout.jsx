@@ -2,6 +2,7 @@ import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Compass, Wallet, LayoutDashboard, LogOut, ScanLine, ChevronLeft, CalendarCheck, CalendarDays } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { BrandLockup } from "@/components/BrandLockup";
+import { VerifyEmailBanner } from "@/components/VerifyEmailBanner";
 import { Footer } from "@/components/Footer";
 import { SiteHeader, isNavActive } from "@/components/SiteHeader";
 import { cn } from "@/lib/utils";
@@ -67,6 +68,7 @@ export function Layout({ children }) {
           : "bg-[#0B0A0A] text-[#F2EDE7]",
       )}
     >
+      {!isStaffContext && <VerifyEmailBanner />}
       {/* Header: one shared header for members and visitors; staff keep their own */}
       {!isStaffContext && (
         <div className="px-5 sm:px-10 lg:px-16 py-6">
